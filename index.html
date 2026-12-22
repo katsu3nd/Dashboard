@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Dashboard</title>
+  <meta name="theme-color" id="theme-color-meta" content="#070708">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Dashboard">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="shortcut icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    try {
+      if (localStorage.getItem('minimal_dashboard_theme_v1') === 'light') {
+        document.documentElement.dataset.theme = 'light';
+        var themeMeta = document.getElementById('theme-color-meta');
+        if (themeMeta) {
+          themeMeta.setAttribute('content', '#f8f8f7');
+        }
+      }
+    } catch {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="dashboard">
+    <section class="pane pane--clock" aria-label="現在時刻">
+      <div class="clock">
+        <div class="clock__date" id="clock-date"></div>
+        <div class="clock__time" id="clock-time"></div>
+      </div>
+    </section>
+
+    <section class="pane pane--todo" aria-label="ToDo">
+      <div class="todo-container">
+        <div class="todo-inner">
+          <ul class="todo-list" id="todo-list"></ul>
+          <div class="todo-add-row" id="todo-add-row" hidden></div>
+        </div>
+      </div>
+      <button type="button" class="edit-fab" id="edit-toggle-btn" aria-label="編集"></button>
+    </section>
+
+    <div class="settings-morph" id="settings-morph">
+      <button type="button" class="settings-trigger" id="settings-open-btn" aria-label="設定"></button>
+      <div class="settings-panel" id="settings-panel" role="dialog" aria-label="設定" inert>
+        <div class="settings-panel__header">
+          <button type="button" class="settings-close-btn" id="settings-close-btn" aria-label="閉じる"></button>
+        </div>
+        <div class="settings-panel__body">
+          <div class="theme-control">
+            <span class="theme-icon theme-icon--dark" id="theme-icon-dark" aria-hidden="true"></span>
+            <button
+              type="button"
+              class="theme-switch"
+              id="theme-toggle-btn"
+              role="switch"
+              aria-checked="false"
+              aria-label="ダーク・ライトモード切り替え"
+            >
+              <span class="theme-switch__thumb"></span>
+            </button>
+            <span class="theme-icon theme-icon--light" id="theme-icon-light" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
