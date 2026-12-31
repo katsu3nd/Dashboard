@@ -37,12 +37,31 @@
   let addInputEl = null;
   let clockFormatMode = 'full';
   let layoutRafId = null;
+  let lastLayoutKey = '';
   let deviceEnv = detectEnvironment();
   const completingIds = new Set();
   const completionTimers = new Map();
 
+  function setChildren(element, ...nodes) {
+    element.textContent = '';
+    for (const node of nodes) {
+      if (node !== null && node !== undefined) {
+        element.appendChild(node);
+      }
+    }
+  }
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
+  }
+
+  function isTextInputFocused() {
+    const active = document.activeElement;
+    if (!active) {
+      return false;
+    }
+    const tag = active.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA';
   }
 
   function detectEnvironment() {
@@ -50,17 +69,18 @@
     const isIPad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
     const isIOS = /iPhone|iPod/i.test(ua) || isIPad;
     const isAndroid = /Android/i.test(ua);
+    const isSilk = /Silk/i.test(ua);
     const isMobileUA =
       /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(ua) ||
       Boolean(navigator.userAgentData && navigator.userAgentData.mobile === true);
     const isTabletUA = isIPad || (isAndroid && !/Mobile/i.test(ua)) || /Tablet|Silk|Kindle/i.test(ua);
-    const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|Chrome|Chromium|Android/i.test(ua);
+    const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|Chrome|Chromium|Android|Silk/i.test(ua);
     const isStandalone =
       (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
       window.navigator.standalone === true;
     const device = isMobileUA ? 'mobile' : (isTabletUA ? 'tablet' : 'desktop');
     const os = isIOS ? 'ios' : (isAndroid ? 'android' : 'other');
-    const browser = isSafari ? 'safari' : 'other';
+    const browser = isSilk ? 'silk' : (isSafari ? 'safari' : 'other');
 
     return {
       device,
@@ -69,17 +89,43 @@
       isIOS,
       isIPad,
       isAndroid,
+      isSilk,
       isSafari,
       isStandalone,
       isTouch: device !== 'desktop' || navigator.maxTouchPoints > 0,
     };
   }
 
-  function getViewportSize() {
-    const vv = window.visualViewport;
-    const width = Math.round(vv ? vv.width : window.innerWidth);
-    const height = Math.round(vv ? vv.height : window.innerHeight);
+  function getLayoutViewportSize() {
+    const width = Math.round(
+      document.documentElement.clientWidth || window.innerWidth || 1
+    );
+    const height = Math.round(
+      document.documentElement.clientHeight || window.innerHeight || 1
+    );
     return { width: Math.max(1, width), height: Math.max(1, height) };
+  }
+
+  function syncKeyboardHeight(root, layoutHeight) {
+    const vv = window.visualViewport;
+    const scale = vv && typeof vv.scale === 'number' ? vv.scale : 1;
+    const keyboardLikelyOpen =
+      isTextInputFocused() &&
+      vv &&
+      Math.abs(scale - 1) < 0.05 &&
+      vv.height > 120 &&
+      vv.height < layoutHeight * 0.85;
+
+    if (keyboardLikelyOpen) {
+      const kbHeight = Math.round(vv.height);
+      root.classList.add('keyboard-open');
+      root.style.setProperty('--app-height', `${kbHeight}px`);
+      return kbHeight;
+    }
+
+    root.classList.remove('keyboard-open');
+    root.style.removeProperty('--app-height');
+    return layoutHeight;
   }
 
   function getClockFormatStrings(now, mode) {
@@ -118,8 +164,10 @@
   function applyAdaptiveLayout() {
     deviceEnv = detectEnvironment();
     const root = document.documentElement;
-    const { width: vw, height: vh } = getViewportSize();
-    const isPortrait = vh > vw;
+    const layoutSize = getLayoutViewportSize();
+    const vw = layoutSize.width;
+    const vh = syncKeyboardHeight(root, layoutSize.height);
+    const isPortrait = layoutSize.height > vw;
     const minDim = Math.min(vw, vh);
 
     root.dataset.device = deviceEnv.device;
@@ -133,11 +181,10 @@
       : (vw >= 1280 && vh >= 720 ? 'wide' : 'regular');
     root.dataset.layout = layoutClass;
 
-    // Keep the app height synced with visualViewport (handles mobile toolbars & virtual keyboard).
-    root.style.setProperty('--app-height', `${vh}px`);
-
     const clockRect = clockPaneEl.getBoundingClientRect();
     const todoRect = todoPaneEl.getBoundingClientRect();
+    const layoutKey = `${Math.round(clockRect.width)}x${Math.round(clockRect.height)}:${Math.round(todoRect.width)}x${Math.round(todoRect.height)}:${vw}x${vh}:${deviceEnv.device}:${deviceEnv.browser}`;
+    lastLayoutKey = layoutKey;
     const clockStyle = window.getComputedStyle(clockPaneEl);
     const padX = (parseFloat(clockStyle.paddingLeft) || 0) + (parseFloat(clockStyle.paddingRight) || 0);
     const padY = (parseFloat(clockStyle.paddingTop) || 0) + (parseFloat(clockStyle.paddingBottom) || 0);
@@ -264,12 +311,30 @@
     applyAdaptiveLayout();
 
     if (typeof ResizeObserver === 'function' && dashboardEl) {
-      const resizeObserver = new ResizeObserver(scheduleAdaptiveLayout);
+      const resizeObserver = new ResizeObserver(() => {
+        const layoutSize = getLayoutViewportSize();
+        const clockRect = clockPaneEl.getBoundingClientRect();
+        const todoRect = todoPaneEl.getBoundingClientRect();
+        const nextKey = `${Math.round(clockRect.width)}x${Math.round(clockRect.height)}:${Math.round(todoRect.width)}x${Math.round(todoRect.height)}:${layoutSize.width}x${layoutSize.height}:${deviceEnv.device}:${deviceEnv.browser}`;
+        if (nextKey !== lastLayoutKey) {
+          scheduleAdaptiveLayout();
+        }
+      });
       resizeObserver.observe(dashboardEl);
     }
 
+    const handleOrientationChange = () => {
+      scheduleAdaptiveLayout();
+      window.setTimeout(scheduleAdaptiveLayout, 120);
+      window.setTimeout(scheduleAdaptiveLayout, 350);
+    };
+
     window.addEventListener('resize', scheduleAdaptiveLayout, { passive: true });
-    window.addEventListener('orientationchange', scheduleAdaptiveLayout, { passive: true });
+    window.addEventListener('orientationchange', handleOrientationChange, { passive: true });
+    document.addEventListener('focusin', scheduleAdaptiveLayout, { passive: true });
+    document.addEventListener('focusout', () => {
+      window.setTimeout(scheduleAdaptiveLayout, 120);
+    }, { passive: true });
 
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', scheduleAdaptiveLayout, { passive: true });
@@ -437,7 +502,7 @@
   function setButtonViewMode() {
     editToggleBtn.classList.remove('is-editing');
     editToggleBtn.setAttribute('aria-label', '編集');
-    editToggleBtn.replaceChildren(createPencilIcon());
+    setChildren(editToggleBtn, createPencilIcon());
   }
 
   function setButtonEditMode() {
@@ -478,9 +543,9 @@
   }
 
   function renderViewMode() {
-    todoListEl.replaceChildren();
+    setChildren(todoListEl);
     todoAddRowEl.hidden = true;
-    todoAddRowEl.replaceChildren();
+    setChildren(todoAddRowEl);
     addInputEl = null;
 
     const fragment = document.createDocumentFragment();
@@ -562,14 +627,14 @@
     draftTodos = todos.map((todo) => ({ ...todo }));
     setButtonEditMode();
 
-    todoListEl.replaceChildren();
+    setChildren(todoListEl);
     const fragment = document.createDocumentFragment();
     for (const item of draftTodos) {
       fragment.appendChild(createEditableRow(item));
     }
     todoListEl.appendChild(fragment);
 
-    todoAddRowEl.replaceChildren();
+    setChildren(todoAddRowEl);
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
     addBtn.className = 'todo-add-btn';
@@ -673,10 +738,10 @@
   }
 
   function initSettings() {
-    settingsOpenBtn.replaceChildren(createGearIcon());
-    settingsCloseBtn.replaceChildren(createCloseIcon());
-    themeIconDarkEl.replaceChildren(createMoonIcon());
-    themeIconLightEl.replaceChildren(createSunIcon());
+    setChildren(settingsOpenBtn, createGearIcon());
+    setChildren(settingsCloseBtn, createCloseIcon());
+    setChildren(themeIconDarkEl, createMoonIcon());
+    setChildren(themeIconLightEl, createSunIcon());
     syncThemeSwitch();
 
     settingsOpenBtn.addEventListener('click', openSettings);
