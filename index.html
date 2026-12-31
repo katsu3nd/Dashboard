@@ -32,14 +32,15 @@
         /iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry|Opera Mini|IEMobile/i.test(ua) ||
         Boolean(navigator.userAgentData && navigator.userAgentData.mobile === true);
       var isTabletUA = isIPad || (isAndroid && !/Mobile/i.test(ua)) || /Tablet|Silk|Kindle/i.test(ua);
-      var isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|Chrome|Chromium|Android/i.test(ua);
+      var isSilk = /Silk/i.test(ua);
+      var isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|Chrome|Chromium|Android|Silk/i.test(ua);
       var isStandalone =
         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
         window.navigator.standalone === true;
       var root = document.documentElement;
       root.dataset.device = isMobileUA ? 'mobile' : (isTabletUA ? 'tablet' : 'desktop');
       root.dataset.os = isIOS ? 'ios' : (isAndroid ? 'android' : 'other');
-      root.dataset.browser = isSafari ? 'safari' : 'other';
+      root.dataset.browser = isSilk ? 'silk' : (isSafari ? 'safari' : 'other');
       root.dataset.standalone = String(isStandalone);
     } catch {}
   </script>
