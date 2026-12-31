@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minimal-dashboard-v1';
+const CACHE_NAME = 'minimal-dashboard-v2';
 const ASSETS = [
   './',
   './index.html',
